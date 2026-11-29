@@ -3,10 +3,12 @@
 // (~/.claude/statusline-usage.sh, ~/.gemini/antigravity-cli/statusline-usage.sh); Claude's
 // per-model weekly limits (Fable, ...) from Claude Code's own /usage (plan-usage.py), which the
 // status line doesn't carry. Per-model rows fold away under "By model" (모델별).
+// Codex's plan limits, reset controls and local token shares are handled by codex.js.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { home, appHome, readTextFile, watchFolder, exec, theme, checking, layout, settings, run, props } from "herdr";
 import { planLimits, agyUsage } from "./limits.js";
+import CodexUsage from "./codex.js";
 
 const SOURCES = {
   claude: { dir: ".claude/state", file: "statusline-latest.json" },
@@ -127,6 +129,8 @@ function blockId(node) {
 
 export default class AiUsage extends View {
   init(_props, cx) {
+    this.codex = new CodexUsage({ span, limit, lang: () => this.lang });
+    this.codex.init(cx);
     this.data = {};
     this.savedAt = {};
     this.claudePlan = null;
@@ -359,7 +363,9 @@ export default class AiUsage extends View {
       .child(div().h(1).w_full().flex_none().bg(t.border))
       .child(section("agy", "Antigravity", agy?.plan_tier ?? null, // Gemini's rows (Argon's own limit too) on top; Claude·GPT, which agy runs on the side, in the fold.
         agyAll.filter((r) => r.group !== "3p"), agyAll.filter((r) => r.group === "3p"), null,
-        tx.emptyAgy));
+        tx.emptyAgy))
+      .child(div().h(1).w_full().flex_none().bg(t.border))
+      .child(this.codex.render());
     // A demo can be given the width of the panel it is pictured as (props().width).
     return div().id("root").size_full().when(Boolean(this.demoNow && props().width), (el) => el.w(props().width))
       .bg(t.background).text_color(t.foreground).child(content);
